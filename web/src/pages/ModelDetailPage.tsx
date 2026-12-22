@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowRight, Download, Printer, Search } from 'lucide-react';
+import { ArrowRight, Download, Printer, Search, X } from 'lucide-react';
 import { DrawingViewer } from '../components/DrawingViewer';
 import { api, ModelDetailResponse } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -17,7 +16,6 @@ export function ModelDetailPage() {
   const [mobileTab, setMobileTab] = useState<'parts' | 'drawing'>('parts');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const parentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -52,17 +50,10 @@ export function ModelDetailPage() {
     );
   }, [data, filterText]);
 
-  const rowVirtualizer = useVirtualizer({
-    count: filteredParts.length,
-    getScrollElement: () => parentRef.current,
-    estimateSize: () => 52,
-    overscan: 12,
-  });
-
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="skeleton" style={{ height: '72px' }} />
+        <div className="skeleton" style={{ height: '84px' }} />
         <div className="skeleton" style={{ height: '420px' }} />
       </div>
     );
@@ -116,7 +107,7 @@ export function ModelDetailPage() {
             <h1 className="font-bold code-ltr" style={{ fontSize: 'var(--text-xl)', lineHeight: 'var(--lh-xl)' }}>
               {data.model.model_name}
             </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
               <span className="badge">{data.model.brand}</span>
               <span className="badge">{data.model.product_type}</span>
               <span>{formatNumber(data.parts.length)} قطعة</span>
@@ -175,22 +166,39 @@ export function ModelDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className={`lg:col-span-7 xl:col-span-8 ${mobileTab === 'drawing' ? 'hidden lg:block' : 'block'}`}>
           <div className="app-surface overflow-hidden">
-            <div className="no-print px-3 py-2 flex items-center gap-2" style={{ borderBottom: '1px solid var(--border-subtle)', backgroundColor: 'var(--bg-canvas)' }}>
+            <div
+              className="no-print px-3 py-2 flex items-center gap-2"
+              style={{ borderBottom: '1px solid var(--border-subtle)', backgroundColor: 'var(--bg-canvas)' }}
+            >
               <Search size={15} strokeWidth={1.75} style={{ color: 'var(--text-secondary)' }} />
               <input
                 type="text"
                 className="w-full bg-transparent text-sm outline-none"
-                placeholder="فلتر سريع داخل قطع الموديل (كود / اسم / EX_ID)..."
+                style={{ minHeight: '34px' }}
+                placeholder="فلتر سريع داخل قطع الموديل (كود / اسم / رقم رسم)..."
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
               />
-              <span className="text-xs num-tabular shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                {formatNumber(filteredParts.length)}
+              {filterText && (
+                <button
+                  type="button"
+                  onClick={() => setFilterText('')}
+                  className="cursor-pointer p-1"
+                  style={{ color: 'var(--text-secondary)' }}
+                  aria-label="مسح الفلتر"
+                >
+                  <X size={14} strokeWidth={1.75} />
+                </button>
+              )}
+              <span className="text-xs num-tabular shrink-0 px-2" style={{ color: 'var(--text-secondary)' }}>
+                {formatNumber(filteredParts.length)} / {formatNumber(data.parts.length)}
               </span>
             </div>
 
-            {/* Virtualized scroll container for large BOM tables (no UI lag) */}
-            <div ref={parentRef} className="overflow-auto" style={{ maxHeight: '640px' }}>
+            <div
+              className="overflow-auto print-expand"
+              style={{ maxHeight: 'calc(100vh - 230px)' }}
+            >
               <table className="data-table">
                 <thead className="sticky top-0 z-10">
                   <tr>
@@ -204,19 +212,24 @@ export function ModelDetailPage() {
                     {canViewPrices && <th>بعد الضريبة</th>}
                   </tr>
                 </thead>
-                <tbody
-                  style={{
-                    height: `${rowVirtualizer.getTotalSize()}px`,
-                    position: 'relative',
-                    display: 'table-row-group',
-                  }}
-                >
-                  {rowVirtualizer.getVirtualItems().map((vRow) => {
-                    const p = filteredParts[vRow.index];
-                    return (
-                      <tr key={p.part_code} style={{ height: '52px' }}>
-                        <td className="code-ltr text-xs">{p.ex_id || '—'}</td>
-                        <td>
+                <tbody>
+                  {filteredParts.length === 0 ? (
+                    <tr>
+                      <td colSpan={canViewPrices ? 8 : 5} className="text-center py-8 text-sm text-muted">
+                        لا توجد قطع مطابقة لعبارة الفلتر.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredParts.map((p) => (
+                      <tr key={p.part_code}>
+                        <td className="whitespace-nowrap">
+                          {p.ex_id ? (
+                            <span className="badge code-ltr">{p.ex_id}</span>
+                          ) : (
+                            <span className="text-muted text-xs">—</span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap">
                           <Link
                             to={`/parts/${encodeURIComponent(p.part_code)}`}
                             className="code-ltr font-semibold underline"
@@ -226,30 +239,46 @@ export function ModelDetailPage() {
                           </Link>
                         </td>
                         <td>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2.5">
                             {p.thumb_path && (
                               <img
                                 src={api.getMediaUrl(p.thumb_path) || ''}
                                 alt={p.name_ar || p.part_code}
                                 className="no-print shrink-0 object-cover"
-                                style={{ width: '32px', height: '32px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}
+                                style={{
+                                  width: '34px',
+                                  height: '34px',
+                                  borderRadius: 'var(--radius-sm)',
+                                  border: '1px solid var(--border-subtle)',
+                                }}
                               />
                             )}
                             <div className="min-w-0">
-                              <div className="text-sm font-medium">{p.name_ar || <span className="badge badge-warning">بدون عربي</span>}</div>
-                              <div className="text-xs code-ltr text-muted">{p.name_en}</div>
+                              <div className="text-sm font-medium">
+                                {p.name_ar || <span className="badge badge-warning">بدون عربي</span>}
+                              </div>
+                              {p.name_en && (
+                                <div className="text-xs code-ltr text-muted">{p.name_en}</div>
+                              )}
                             </div>
                           </div>
                         </td>
-                        <td className="num-tabular">{p.qty}</td>
-                        <td>
+                        <td className="num-tabular whitespace-nowrap">{p.qty}</td>
+                        <td className="whitespace-nowrap">
                           {p.substitutes.length > 0 ? (
-                            <span className="badge badge-accent num-tabular">{p.substitutes.length} بديل</span>
+                            <Link
+                              to={`/parts/${encodeURIComponent(p.part_code)}`}
+                              className="badge badge-accent num-tabular"
+                            >
+                              {p.substitutes.length} بديل
+                            </Link>
                           ) : (
                             <span className="text-muted text-xs">—</span>
                           )}
                         </td>
-                        {canViewPrices && <td className="num-tabular whitespace-nowrap">{formatMoney(p.price_before_tax)}</td>}
+                        {canViewPrices && (
+                          <td className="num-tabular whitespace-nowrap">{formatMoney(p.price_before_tax)}</td>
+                        )}
                         {canViewPrices && (
                           <td className="num-tabular whitespace-nowrap text-xs text-muted">
                             {p.tax_amount !== null ? `${formatMoney(p.tax_amount)} (${p.tax_rate_pct}%)` : '—'}
@@ -261,8 +290,8 @@ export function ModelDetailPage() {
                           </td>
                         )}
                       </tr>
-                    );
-                  })}
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
