@@ -1,0 +1,30 @@
+name: Daily Supabase Backup
+
+on:
+  schedule:
+    # Runs daily at 02:00 UTC (04:00 Cairo). Also keeps Supabase Free project active.
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Run pg_dump
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p backups
+          FILE="backups/spare_parts_$(date -u +%Y%m%d_%H%M%S).sql.gz"
+          pg_dump "$DATABASE_URL" --no-owner --no-privileges -n public | gzip > "$FILE"
+          ls -lh "$FILE"
+
+      - name: Upload Backup Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ github.run_id }}
+          path: backups/*.sql.gz
+          retention-days: 30

@@ -1,0 +1,18 @@
+{
+  "name": "spare-parts-system",
+  "private": true,
+  "version": "1.0.0",
+  "description": "نظام البحث وإدارة قطع الغيار والرسومات التفكيكية (Exploded View & Spare Parts System)",
+  "scripts": {
+    "etl": "npm --prefix etl run start",
+    "etl:load": "npm --prefix etl run load",
+    "dev:api": "npm --prefix local-api run dev",
+    "dev:web": "npm --prefix web run dev",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm --prefix web run build",
+    "test:api": "npm --prefix local-api run test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
