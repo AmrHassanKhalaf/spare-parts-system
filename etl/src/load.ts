@@ -1,8 +1,8 @@
 /**
- * Ready-to-run Supabase Cloud Loader.
+ * Supabase Cloud Loader (idempotent, batched, safe for re-runs).
  * Usage:
- *   1. Copy etl/.env.example -> etl/.env and fill SUPABASE_URL & SUPABASE_SERVICE_ROLE_KEY
- *   2. Run: npm run etl:load
+ *   1. Fill SUPABASE_SERVICE_ROLE_KEY inside etl/.env
+ *   2. Run: cd etl && npm.cmd run load
  */
 import 'dotenv/config';
 import fs from 'node:fs/promises';
@@ -19,8 +19,8 @@ const mediaDir = path.join(outDir, 'media');
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  console.error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in etl/.env');
+if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || SUPABASE_SERVICE_ROLE_KEY.includes('PASTE_YOUR')) {
+  console.error('Missing real SUPABASE_SERVICE_ROLE_KEY in etl/.env');
   process.exit(1);
 }
 
@@ -40,21 +40,26 @@ async function main() {
 
   console.log('1) Uploading converted WebP drawings + thumbnails to private bucket "drawings"...');
   const converted = data.media_index.filter((a) => a.status === 'converted' && a.storagePath && a.thumbPath);
-  for (const asset of converted) {
+  for (let i = 0; i < converted.length; i++) {
+    const asset = converted[i];
+    const fullKey = asset.storagePath!.replace(/^drawings\//, '');
+    const thumbKey = asset.thumbPath!.replace(/^drawings\//, '');
     const fullBuf = await fs.readFile(path.join(mediaDir, asset.storagePath!));
     const thumbBuf = await fs.readFile(path.join(mediaDir, asset.thumbPath!));
-    const up1 = await supabase.storage.from('drawings').upload(asset.storagePath!, fullBuf, {
+    const up1 = await supabase.storage.from('drawings').upload(fullKey, fullBuf, {
       contentType: 'image/webp',
       upsert: true,
     });
     if (up1.error) throw up1.error;
-    const up2 = await supabase.storage.from('drawings').upload(asset.thumbPath!, thumbBuf, {
+    const up2 = await supabase.storage.from('drawings').upload(thumbKey, thumbBuf, {
       contentType: 'image/webp',
       upsert: true,
     });
     if (up2.error) throw up2.error;
+    if ((i + 1) % 20 === 0 || i + 1 === converted.length) {
+      console.log(`   Uploaded ${i + 1} / ${converted.length} drawing pairs.`);
+    }
   }
-  console.log(`   Uploaded ${converted.length} drawing pairs.`);
 
   console.log('2) Upserting models...');
   const modelIdMap = new Map<number, number>();
@@ -80,15 +85,16 @@ async function main() {
     }
   });
 
-  console.log('3) Upserting model_aliases...');
-  const aliasRows = data.model_aliases
-    .map((a) => ({
-      model_id: modelIdMap.get(a.model_id),
-      alias_raw: a.alias_raw,
-      alias_norm: a.alias_norm,
-    }))
-    .filter((a) => a.model_id);
-  await chunked(aliasRows, 500, async (slice) => {
+  console.log('3) Upserting model_aliases (deduplicated by alias_norm)...');
+  const aliasDedup = new Map<string, { model_id: number; alias_raw: string; alias_norm: string }>();
+  for (const a of data.model_aliases) {
+    const mappedId = modelIdMap.get(a.model_id);
+    if (!mappedId || !a.alias_norm) continue;
+    if (!aliasDedup.has(a.alias_norm)) {
+      aliasDedup.set(a.alias_norm, { model_id: mappedId, alias_raw: a.alias_raw, alias_norm: a.alias_norm });
+    }
+  }
+  await chunked(Array.from(aliasDedup.values()), 500, async (slice) => {
     const { error } = await supabase.from('model_aliases').upsert(slice, { onConflict: 'alias_norm' });
     if (error) throw error;
   });
@@ -137,7 +143,7 @@ async function main() {
     if (error) throw error;
   });
 
-  console.log('7) Inserting model_drawings...');
+  console.log('7) Upserting model_drawings...');
   const drawingRows = data.model_drawings
     .map((d) => ({
       model_id: modelIdMap.get(d.model_id),
@@ -153,7 +159,8 @@ async function main() {
     if (error) throw error;
   });
 
-  console.log('8) Inserting review_queue...');
+  console.log('8) Replacing review_queue (open items from ETL)...');
+  await supabase.from('review_queue').delete().eq('status', 'open');
   await chunked(data.review_queue, 500, async (slice) => {
     const { error } = await supabase.from('review_queue').insert(
       slice.map((r) => ({
@@ -167,7 +174,29 @@ async function main() {
     if (error) throw error;
   });
 
-  console.log('Supabase cloud data load complete!');
+  console.log('9) Recomputing substitute groups on Postgres...');
+  const { error: grpErr } = await supabase.rpc('recompute_substitute_groups');
+  if (grpErr) console.warn('Warning recomputing substitute groups:', grpErr.message);
+
+  // Verify live counts
+  const [mCnt, pCnt, mpCnt, sCnt, dCnt, rCnt] = await Promise.all([
+    supabase.from('models').select('*', { count: 'exact', head: true }),
+    supabase.from('parts').select('*', { count: 'exact', head: true }),
+    supabase.from('model_parts').select('*', { count: 'exact', head: true }),
+    supabase.from('part_substitutes').select('*', { count: 'exact', head: true }),
+    supabase.from('model_drawings').select('*', { count: 'exact', head: true }),
+    supabase.from('review_queue').select('*', { count: 'exact', head: true }),
+  ]);
+
+  console.log('\n=== Supabase Cloud Load Complete! ===');
+  console.log({
+    models: mCnt.count,
+    parts: pCnt.count,
+    model_parts: mpCnt.count,
+    part_substitutes: sCnt.count,
+    model_drawings: dCnt.count,
+    review_queue: rCnt.count,
+  });
 }
 
 main().catch((err) => {

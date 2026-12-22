@@ -198,9 +198,12 @@ create table if not exists public.backup_snapshots (
   reason text not null,
   storage_path text not null,
   stats jsonb not null default '{}'::jsonb,
+  snapshot_data jsonb,
   created_at timestamptz not null default now(),
   created_by uuid references public.profiles(id)
 );
+
+alter table public.backup_snapshots add column if not exists snapshot_data jsonb;
 
 -- ------------------------------------------------------------
 -- Search & Performance Indexes
