@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, LogIn, Wrench } from 'lucide-react';
+import { AlertCircle, LogIn, MessageCircle, Wrench } from 'lucide-react';
+import { OperationsStrip, TeamBannerCard } from '../components/OperationsBanner';
 import { isLocalMode } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { buildWhatsAppUrl, useAppSettings } from '../lib/settings';
 import { t } from '../i18n';
 
 export function LoginPage() {
   const { login } = useAuth();
+  const { settings } = useAppSettings();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,18 +32,51 @@ export function LoginPage() {
 
   return (
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
-      <header className="app-surface-flat px-4 flex items-center" style={{ minHeight: 'var(--nav-height)' }}>
-        <div className="max-w-[1440px] w-full mx-auto flex items-center gap-2 font-bold text-base">
-          <Wrench size={18} strokeWidth={1.75} style={{ color: 'var(--accent-primary)' }} />
-          <span>{t.appFullTitle}</span>
+      <header className="app-surface-flat brand-top-bar px-4 flex items-center" style={{ minHeight: 'var(--nav-height)' }}>
+        <div className="max-w-[1160px] w-full mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 font-bold text-base min-w-0">
+            <Wrench size={18} strokeWidth={1.75} style={{ color: 'var(--accent-primary)' }} className="shrink-0" />
+            <span className="truncate">{settings.branch_title_ar}</span>
+          </div>
+          <a
+            href={buildWhatsAppUrl(settings.support_whatsapp)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whatsapp-btn shrink-0"
+            style={{ minHeight: '36px', fontSize: 'var(--text-xs)' }}
+          >
+            <MessageCircle size={15} strokeWidth={1.75} />
+            <span className="code-ltr font-bold">{settings.support_whatsapp || '01005502597'}</span>
+          </a>
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center p-4">
-        <div className="app-surface w-full max-w-md p-6 sm:p-8">
-          <h1 className="font-bold mb-6" style={{ fontSize: 'var(--text-xl)', lineHeight: 'var(--lh-xl)' }}>
-            {t.auth.title}
+      <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 py-8 flex flex-col gap-5 justify-center">
+        {/* Branch Identity Heading */}
+        <section className="text-center space-y-1.5">
+          <h1
+            className="font-bold code-ltr"
+            style={{
+              fontSize: 'var(--text-2xl)',
+              lineHeight: 'var(--lh-2xl)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            {settings.branch_title_en}
           </h1>
+          <p className="font-semibold" style={{ fontSize: 'var(--text-lg)', color: 'var(--accent-primary)' }}>
+            {settings.branch_title_ar}
+          </p>
+        </section>
+
+        {/* Optional Team Banner (Office / Admin / Supervision / Reception / Warehouse) */}
+        <TeamBannerCard />
+
+        {/* Login Form */}
+        <div className="app-surface w-full max-w-md mx-auto p-6 sm:p-8">
+          <h2 className="font-bold mb-5" style={{ fontSize: 'var(--text-xl)', lineHeight: 'var(--lh-xl)' }}>
+            {t.auth.title}
+          </h2>
 
           {error && (
             <div
@@ -139,6 +175,9 @@ export function LoginPage() {
             </div>
           )}
         </div>
+
+        {/* Operations & Support Strip */}
+        <OperationsStrip />
       </main>
     </div>
   );

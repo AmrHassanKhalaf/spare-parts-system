@@ -9,24 +9,24 @@
 */
 
 :root {
-  /* Palette (6 named core colors + functional status only) */
+  /* Toshiba-inspired operational palette (flat, high-contrast, clean) */
   --bg-canvas: #F7F8FA;
   --bg-surface: #FFFFFF;
   --text-primary: #111827;
   --text-secondary: #4B5563;
   --border-default: #D1D5DB;
   --border-subtle: #E5E7EB;
-  --accent-primary: #0F5C9E;
-  --accent-primary-hover: #0B4678;
-  --accent-surface: #EBF3FA;
+  --accent-primary: #CC0000;
+  --accent-primary-hover: #A30000;
+  --accent-surface: #FDF2F2;
 
   /* Functional Status Colors ONLY */
   --status-success: #157347;
   --status-success-bg: #ECF7F1;
   --status-warning: #B45309;
   --status-warning-bg: #FEF5E7;
-  --status-danger: #B91C1C;
-  --status-danger-bg: #FDECEC;
+  --status-danger: #991B1B;
+  --status-danger-bg: #FEE2E2;
 
   /* Typography */
   --font-sans: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
@@ -408,4 +408,32 @@
   color: var(--accent-primary);
   font-weight: 600;
   border-bottom-color: var(--accent-primary);
+}
+
+/* Toshiba branch identity accent bar & functional WhatsApp link */
+.brand-top-bar {
+  border-top: 3px solid var(--accent-primary);
+}
+
+.whatsapp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  background-color: var(--status-success-bg);
+  color: var(--status-success);
+  border: 1px solid var(--status-success);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.whatsapp-btn:hover {
+  background-color: var(--status-success);
+  color: var(--bg-surface);
 }

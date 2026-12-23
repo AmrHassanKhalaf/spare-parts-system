@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, ArrowLeftRight, Edit3, ImageOff } from 'lucide-react';
+import { ArrowRight, ArrowLeftRight, Edit3, ImageOff, MessageCircle } from 'lucide-react';
 import { PartFormModal } from '../components/PartFormModal';
 import { api, PartDetailResponse } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { buildWhatsAppUrl, useAppSettings } from '../lib/settings';
 import { formatMoney, statusBadgeClass, statusLabel } from '../lib/format';
 import { t } from '../i18n';
 
 export function PartDetailPage() {
   const { code } = useParams();
   const { isAdmin, canViewPrices } = useAuth();
+  const { settings, setSupportContext } = useAppSettings();
   const [data, setData] = useState<PartDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -21,13 +23,21 @@ export function PartDetailPage() {
     setError('');
     api
       .getPartDetail(code)
-      .then(setData)
+      .then((res) => {
+        setData(res);
+        setSupportContext({
+          type: 'part',
+          code: res.part.part_code,
+          label: res.part.name_ar || res.part.name_en,
+        });
+      })
       .catch((err) => setError(err instanceof Error ? err.message : 'تعذر تحميل القطعة'))
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     load();
+    return () => setSupportContext(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
@@ -118,14 +128,27 @@ export function PartDetailPage() {
           </div>
         </div>
 
-        {isAdmin && (
-          <div className="mt-4 pt-3 flex justify-end" style={{ borderTop: '1px solid var(--border-subtle)' }}>
+        <div className="mt-4 pt-3 flex flex-wrap items-center justify-end gap-2" style={{ borderTop: '1px solid var(--border-subtle)' }}>
+          <a
+            href={buildWhatsAppUrl(settings.support_whatsapp, {
+              type: 'part',
+              code: part.part_code,
+              label: part.name_ar || part.name_en,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whatsapp-btn"
+          >
+            <MessageCircle size={16} strokeWidth={1.75} />
+            <span>استفسار واتساب</span>
+          </a>
+          {isAdmin && (
             <button type="button" className="btn-base btn-primary" onClick={() => setEditing(true)}>
               <Edit3 size={16} strokeWidth={1.75} />
               <span>تعديل القطعة</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {substitutes.length > 0 && (

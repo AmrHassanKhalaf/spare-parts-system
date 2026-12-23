@@ -1,5 +1,6 @@
 import type {
   ApiProvider,
+  AppSettings,
   AuditLogItem,
   BulkUpsertResult,
   DashboardStats,
@@ -208,5 +209,22 @@ export const localProvider: ApiProvider = {
   downloadBackupUrl(id) {
     const tok = localStorage.getItem(TOKEN_KEY);
     return `${API_BASE}/api/admin/backups/${id}/download${tok ? `?token=${encodeURIComponent(tok)}` : ''}`;
+  },
+  getAppSettings: () => apiFetch<AppSettings>('/api/settings'),
+  updateAppSettings: (payload) =>
+    apiFetch<AppSettings>('/api/admin/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  async uploadTeamBanner(blob) {
+    const fd = new FormData();
+    fd.append('file', blob, 'team-banner.webp');
+    const r = await apiFetch<{ team_banner_url: string }>('/api/admin/settings/banner', {
+      method: 'POST',
+      body: fd,
+    });
+    const url = r.team_banner_url;
+    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
+    return `${API_BASE}${url}`;
   },
 };

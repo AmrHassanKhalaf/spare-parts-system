@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type {
   ApiProvider,
+  AppSettings,
   BulkUpsertResult,
   DashboardStats,
   ModelDetailResponse,
@@ -9,6 +10,26 @@ import type {
   PartSummary,
   UserProfile,
 } from './types';
+
+const FALLBACK_SETTINGS: AppSettings = {
+  branch_title_en: 'Minya Branch — Spare Parts & Exploded View System',
+  branch_title_ar: 'نظام قطع الغيار والرسومات التفكيكية — فرع المنيا',
+  admin_lead_name: 'Tarek Hassan Khalaf',
+  supervisor_name: '',
+  support_whatsapp: '01005502597',
+  show_team_banner: false,
+  team_banner_caption: 'فريق الإدارة والتشغيل والمخزن — فرع المنيا',
+  team_banner_url: null,
+};
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('تعذر قراءة ملف الصورة'));
+    reader.readAsDataURL(blob);
+  });
+}
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string) || '';
 const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string) || '';
@@ -303,4 +324,33 @@ export const supabaseProvider: ApiProvider = {
     if (error) throw error;
   },
   downloadBackupUrl: () => '#backup-download-via-sql',
+  async getAppSettings() {
+    const { data, error } = await requireSb().rpc('get_app_settings');
+    if (error || !data) return FALLBACK_SETTINGS;
+    return { ...FALLBACK_SETTINGS, ...(data as Partial<AppSettings>) };
+  },
+  async updateAppSettings(payload) {
+    const { data, error } = await requireSb().rpc('admin_update_app_settings', { p_payload: payload });
+    if (error) {
+      if (error.message && error.message.toLowerCase().includes('admin_update_app_settings')) {
+        throw new Error('يرجى تشغيل ملف الترقية 003_app_settings.sql في Supabase SQL Editor أولاً.');
+      }
+      throw error;
+    }
+    return { ...FALLBACK_SETTINGS, ...(data as Partial<AppSettings>) };
+  },
+  async uploadTeamBanner(blob) {
+    const sb = requireSb();
+    const key = `team-banner-${Date.now()}.webp`;
+    const { error } = await sb.storage.from('branding').upload(key, blob, {
+      contentType: 'image/webp',
+      upsert: true,
+    });
+    if (!error) {
+      const { data } = sb.storage.from('branding').getPublicUrl(key);
+      if (data?.publicUrl) return data.publicUrl;
+    }
+    // Seamless fallback if branding bucket has not been created yet
+    return blobToDataUrl(blob);
+  },
 };

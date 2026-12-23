@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, Image as ImageIcon, Search, X } from 'lucide-react';
+import { OperationsStrip, TeamBannerCard } from '../components/OperationsBanner';
 import { api, DashboardStats, ModelSummary, PartSummary } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useAppSettings } from '../lib/settings';
 import { exportRowsToExcel } from '../lib/excel';
 import { formatMoney, formatNumber, statusBadgeClass, statusLabel } from '../lib/format';
 import { t } from '../i18n';
@@ -26,6 +28,7 @@ function pushRecent(q: string) {
 
 export function SearchPage() {
   const { canViewPrices, canViewGaps, canExport } = useAuth();
+  const { settings } = useAppSettings();
   const [query, setQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -134,10 +137,27 @@ export function SearchPage() {
 
   return (
     <div className="space-y-5">
+      <section className="app-surface p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="space-y-0.5">
+          <h1
+            className="font-bold code-ltr"
+            style={{ fontSize: 'var(--text-lg)', lineHeight: 'var(--lh-lg)', color: 'var(--text-primary)' }}
+          >
+            {settings.branch_title_en}
+          </h1>
+          <p className="text-sm font-semibold" style={{ color: 'var(--accent-primary)' }}>
+            {settings.branch_title_ar}
+          </p>
+        </div>
+        <span className="badge badge-accent self-start sm:self-auto">TOSHIBA / MIDEA</span>
+      </section>
+
+      <TeamBannerCard />
+
       <section className="app-surface p-4 sm:p-6">
-        <h1 className="font-bold mb-3" style={{ fontSize: 'var(--text-xl)', lineHeight: 'var(--lh-xl)' }}>
+        <h2 className="font-bold mb-3" style={{ fontSize: 'var(--text-xl)', lineHeight: 'var(--lh-xl)' }}>
           {t.search.heading}
-        </h1>
+        </h2>
 
         <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2">
           <div className="relative flex-1">
@@ -223,45 +243,49 @@ export function SearchPage() {
       )}
 
       {showIdle && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <section className="app-surface p-5">
-            <h2 className="text-sm font-bold mb-3">{t.search.browseBrands}</h2>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn-base btn-secondary" onClick={() => handleBrandClick('TOSHIBA')}>
-                TOSHIBA
-              </button>
-              <button type="button" className="btn-base btn-secondary" onClick={() => handleBrandClick('MIDEA')}>
-                MIDEA
-              </button>
-              <button type="button" className="btn-base btn-secondary" onClick={() => handleBrandClick('ALL')}>
-                كل الموديلات ({formatNumber(stats?.total_models)})
-              </button>
-            </div>
-          </section>
-
-          <section className="app-surface p-5">
-            <h2 className="text-sm font-bold mb-3">{t.search.recentSearches}</h2>
-            {recent.length === 0 ? (
-              <p className="text-sm text-muted">{t.search.emptyHint}</p>
-            ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <section className="app-surface p-5">
+              <h2 className="text-sm font-bold mb-3">{t.search.browseBrands}</h2>
               <div className="flex flex-wrap gap-2">
-                {recent.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    className="btn-base btn-secondary code-ltr"
-                    style={{ minHeight: '36px', padding: '0 10px', fontSize: 'var(--text-xs)' }}
-                    onClick={() => {
-                      setActiveFilter(null);
-                      setQuery(r);
-                    }}
-                  >
-                    {r}
-                  </button>
-                ))}
+                <button type="button" className="btn-base btn-secondary" onClick={() => handleBrandClick('TOSHIBA')}>
+                  TOSHIBA
+                </button>
+                <button type="button" className="btn-base btn-secondary" onClick={() => handleBrandClick('MIDEA')}>
+                  MIDEA
+                </button>
+                <button type="button" className="btn-base btn-secondary" onClick={() => handleBrandClick('ALL')}>
+                  كل الموديلات ({formatNumber(stats?.total_models)})
+                </button>
               </div>
-            )}
-          </section>
+            </section>
+
+            <section className="app-surface p-5">
+              <h2 className="text-sm font-bold mb-3">{t.search.recentSearches}</h2>
+              {recent.length === 0 ? (
+                <p className="text-sm text-muted">{t.search.emptyHint}</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {recent.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      className="btn-base btn-secondary code-ltr"
+                      style={{ minHeight: '36px', padding: '0 10px', fontSize: 'var(--text-xs)' }}
+                      onClick={() => {
+                        setActiveFilter(null);
+                        setQuery(r);
+                      }}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <OperationsStrip compact />
         </div>
       )}
 

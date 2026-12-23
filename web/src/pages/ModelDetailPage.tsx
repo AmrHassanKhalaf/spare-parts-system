@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, Download, Printer, Search, X } from 'lucide-react';
+import { ArrowRight, Download, MessageCircle, Printer, Search, X } from 'lucide-react';
 import { DrawingViewer } from '../components/DrawingViewer';
 import { api, ModelDetailResponse } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { buildWhatsAppUrl, useAppSettings } from '../lib/settings';
 import { exportRowsToExcel } from '../lib/excel';
 import { formatMoney, formatNumber } from '../lib/format';
 import { t } from '../i18n';
@@ -11,6 +12,7 @@ import { t } from '../i18n';
 export function ModelDetailPage() {
   const { id } = useParams();
   const { canViewPrices, canExport } = useAuth();
+  const { settings, setSupportContext } = useAppSettings();
   const [data, setData] = useState<ModelDetailResponse | null>(null);
   const [filterText, setFilterText] = useState('');
   const [mobileTab, setMobileTab] = useState<'parts' | 'drawing'>('parts');
@@ -24,7 +26,10 @@ export function ModelDetailPage() {
     api
       .getModelDetail(Number(id))
       .then((res) => {
-        if (active) setData(res);
+        if (active) {
+          setData(res);
+          setSupportContext({ type: 'model', code: res.model.model_name });
+        }
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات الموديل');
@@ -34,8 +39,9 @@ export function ModelDetailPage() {
       });
     return () => {
       active = false;
+      setSupportContext(null);
     };
-  }, [id]);
+  }, [id, setSupportContext]);
 
   const filteredParts = useMemo(() => {
     if (!data) return [];
@@ -117,7 +123,16 @@ export function ModelDetailPage() {
             </div>
           </div>
 
-          <div className="no-print flex items-center gap-2">
+          <div className="no-print flex flex-wrap items-center gap-2">
+            <a
+              href={buildWhatsAppUrl(settings.support_whatsapp, { type: 'model', code: data.model.model_name })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="whatsapp-btn"
+            >
+              <MessageCircle size={16} strokeWidth={1.75} />
+              <span>استفسار واتساب</span>
+            </a>
             {canExport && (
               <>
                 <button type="button" className="btn-base btn-secondary" onClick={() => window.print()}>

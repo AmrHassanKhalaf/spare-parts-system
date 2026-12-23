@@ -143,6 +143,18 @@ export interface SnapshotItem {
   created_at: string;
 }
 
+export interface AppSettings {
+  branch_title_en: string;
+  branch_title_ar: string;
+  admin_lead_name: string;
+  supervisor_name: string;
+  support_whatsapp: string;
+  show_team_banner: boolean;
+  team_banner_caption: string;
+  team_banner_url: string | null;
+  updated_at?: string;
+}
+
 export interface BulkUpsertResult {
   dry_run: boolean;
   batch_id: string;
@@ -191,4 +203,7 @@ export interface ApiProvider {
   createBackup(reason: string): Promise<SnapshotItem>;
   restoreBackup(id: number): Promise<void>;
   downloadBackupUrl(id: number): string;
+  getAppSettings(): Promise<AppSettings>;
+  updateAppSettings(payload: Partial<AppSettings>): Promise<AppSettings>;
+  uploadTeamBanner(blob: Blob): Promise<string>;
 }

@@ -146,6 +146,30 @@ interface SnapshotMeta {
   created_by: string | null;
 }
 
+interface AppSettingsRecord {
+  branch_title_en: string;
+  branch_title_ar: string;
+  admin_lead_name: string;
+  supervisor_name: string;
+  support_whatsapp: string;
+  show_team_banner: boolean;
+  team_banner_caption: string;
+  team_banner_url: string | null;
+  updated_at: string;
+}
+
+const DEFAULT_APP_SETTINGS: AppSettingsRecord = {
+  branch_title_en: 'Minya Branch — Spare Parts & Exploded View System',
+  branch_title_ar: 'نظام قطع الغيار والرسومات التفكيكية — فرع المنيا',
+  admin_lead_name: 'Tarek Hassan Khalaf',
+  supervisor_name: '',
+  support_whatsapp: '01005502597',
+  show_team_banner: false,
+  team_banner_caption: 'فريق الإدارة والتشغيل والمخزن — فرع المنيا',
+  team_banner_url: null,
+  updated_at: new Date().toISOString(),
+};
+
 interface LocalDBState {
   seq: { model: number; alias: number; drawing: number; priceHist: number; audit: number; review: number; snapshot: number };
   profiles: ProfileRecord[];
@@ -159,6 +183,7 @@ interface LocalDBState {
   audit_logs: AuditLogRecord[];
   review_queue: ReviewItemRecord[];
   backup_snapshots: SnapshotMeta[];
+  app_settings?: AppSettingsRecord;
 }
 
 // ---------- State Management ----------
@@ -169,6 +194,7 @@ async function ensureDirs() {
   await fsp.mkdir(snapshotsDir, { recursive: true });
   await fsp.mkdir(path.join(uploadsDir, 'drawings', 'thumbs'), { recursive: true });
   await fsp.mkdir(path.join(uploadsDir, 'parts', 'thumbs'), { recursive: true });
+  await fsp.mkdir(path.join(uploadsDir, 'branding'), { recursive: true });
 }
 
 function seedProfiles(): ProfileRecord[] {
@@ -1622,6 +1648,60 @@ app.post('/api/admin/backups/:id/restore', verifyTokenAndUser, requireAdmin, asy
   addAudit(req.user!, 'restore', 'backup_snapshots', String(id), null, { reason: meta.reason, stats: meta.stats });
   await saveState();
   res.json({ ok: true, restored: meta.stats });
+});
+
+// ---------- App Settings & Branch Branding ----------
+app.get('/api/settings', (_req, res) => {
+  res.json({ ...DEFAULT_APP_SETTINGS, ...(db.app_settings || {}) });
+});
+
+app.get('/api/branding/:filename', (req, res) => {
+  const safeName = path.basename(req.params.filename);
+  const fullPath = path.join(uploadsDir, 'branding', safeName);
+  if (!fs.existsSync(fullPath)) {
+    res.status(404).end();
+    return;
+  }
+  res.sendFile(fullPath);
+});
+
+app.patch('/api/admin/settings', verifyTokenAndUser, requireAdmin, async (req: AuthedRequest, res) => {
+  const cur: AppSettingsRecord = { ...DEFAULT_APP_SETTINGS, ...(db.app_settings || {}) };
+  const body = req.body || {};
+  const next: AppSettingsRecord = {
+    branch_title_en: typeof body.branch_title_en === 'string' && body.branch_title_en.trim() ? body.branch_title_en.trim() : cur.branch_title_en,
+    branch_title_ar: typeof body.branch_title_ar === 'string' && body.branch_title_ar.trim() ? body.branch_title_ar.trim() : cur.branch_title_ar,
+    admin_lead_name: typeof body.admin_lead_name === 'string' ? body.admin_lead_name.trim() : cur.admin_lead_name,
+    supervisor_name: typeof body.supervisor_name === 'string' ? body.supervisor_name.trim() : cur.supervisor_name,
+    support_whatsapp: typeof body.support_whatsapp === 'string' ? body.support_whatsapp.trim() : cur.support_whatsapp,
+    show_team_banner: typeof body.show_team_banner === 'boolean' ? body.show_team_banner : cur.show_team_banner,
+    team_banner_caption: typeof body.team_banner_caption === 'string' ? body.team_banner_caption.trim() : cur.team_banner_caption,
+    team_banner_url: body.team_banner_url === null ? null : typeof body.team_banner_url === 'string' ? (body.team_banner_url.trim() || null) : cur.team_banner_url,
+    updated_at: new Date().toISOString(),
+  };
+  db.app_settings = next;
+  addAudit(req.user!, 'update', 'app_settings', '1', { ...cur, team_banner_url: undefined }, { ...next, team_banner_url: undefined });
+  await saveState();
+  res.json(next);
+});
+
+app.post('/api/admin/settings/banner', verifyTokenAndUser, requireAdmin, upload.single('file'), async (req: AuthedRequest, res) => {
+  if (!req.file) {
+    res.status(400).json({ error: 'BAD_REQUEST', message: 'ملف الصورة مطلوب' });
+    return;
+  }
+  const filename = `team_banner_${Date.now()}.webp`;
+  const buf = await sharp(req.file.buffer)
+    .rotate()
+    .resize(1400, 700, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 82 })
+    .toBuffer();
+  await fsp.writeFile(path.join(uploadsDir, 'branding', filename), buf);
+  const url = `/api/branding/${filename}`;
+  db.app_settings = { ...DEFAULT_APP_SETTINGS, ...(db.app_settings || {}), team_banner_url: url, updated_at: new Date().toISOString() };
+  addAudit(req.user!, 'media_upload', 'app_settings', '1', null, { team_banner_url: url });
+  await saveState();
+  res.json({ team_banner_url: url });
 });
 
 // ---------- Start Server ----------

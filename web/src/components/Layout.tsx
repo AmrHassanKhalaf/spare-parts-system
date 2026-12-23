@@ -10,9 +10,11 @@ import {
   LogOut,
   LucideIcon,
   Menu,
+  MessageCircle,
   Search,
   Settings2,
   ShieldAlert,
+  Sliders,
   SlidersHorizontal,
   Users,
   WifiOff,
@@ -21,6 +23,7 @@ import {
 } from 'lucide-react';
 import { isLocalMode } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { buildWhatsAppUrl, useAppSettings } from '../lib/settings';
 import { t } from '../i18n';
 
 interface NavLinkItem {
@@ -42,10 +45,13 @@ const SYSTEM_ITEMS: NavLinkItem[] = [
   { to: '/admin/users', label: t.nav.users, icon: Users },
   { to: '/admin/audit', label: t.nav.audit, icon: History },
   { to: '/admin/backups', label: t.nav.backups, icon: Database },
+  { to: '/admin/settings', label: t.nav.settings, icon: Sliders },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, isAdmin, logout } = useAuth();
+  const { settings, supportContext } = useAppSettings();
+  const waUrl = buildWhatsAppUrl(settings.support_whatsapp, supportContext);
   const location = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -123,7 +129,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <header className="no-print sticky top-0 z-30 app-surface-flat">
+      <header className="no-print sticky top-0 z-30 app-surface-flat brand-top-bar">
         <div
           className="max-w-[1440px] mx-auto px-4 flex items-center justify-between gap-4"
           style={{ minHeight: 'var(--nav-height)' }}
@@ -145,7 +151,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
               style={{ color: 'var(--text-primary)' }}
             >
               <Wrench size={18} strokeWidth={1.75} style={{ color: 'var(--accent-primary)' }} />
-              <span>{t.appTitle}</span>
+              <span>نظام قطع الغيار</span>
+              <span className="badge badge-accent hidden sm:inline-flex">فرع المنيا</span>
             </Link>
 
             {isLocalMode && (
@@ -254,6 +261,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="whatsapp-btn hidden xl:inline-flex"
+              style={{ minHeight: '36px', padding: '0 10px', fontSize: 'var(--text-xs)' }}
+              title="دعم واتساب مباشر"
+            >
+              <MessageCircle size={15} strokeWidth={1.75} />
+              <span className="code-ltr font-bold">{settings.support_whatsapp || '01005502597'}</span>
+            </a>
             <div
               className="hidden sm:flex items-center gap-2 pl-3 text-xs"
               style={{ borderLeft: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}
@@ -378,6 +396,39 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 py-5">
         {children}
       </main>
+
+      <footer
+        className="no-print mt-auto"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderTop: '1px solid var(--border-default)',
+        }}
+      >
+        <div className="max-w-[1440px] mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+          <div className="space-y-0.5">
+            <div className="font-bold code-ltr" style={{ color: 'var(--text-primary)' }}>
+              {settings.branch_title_en}
+            </div>
+            <div style={{ color: 'var(--text-secondary)' }}>
+              {settings.branch_title_ar}
+              {settings.admin_lead_name ? ` — Lead: ${settings.admin_lead_name}` : ''}
+              {settings.supervisor_name ? ` | Supervision: ${settings.supervisor_name}` : ''}
+            </div>
+          </div>
+
+          <a
+            href={waUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whatsapp-btn self-start sm:self-auto"
+            style={{ minHeight: '36px', fontSize: 'var(--text-xs)' }}
+          >
+            <MessageCircle size={15} strokeWidth={1.75} />
+            <span>دعم واتساب:</span>
+            <span className="code-ltr font-bold">{settings.support_whatsapp || '01005502597'}</span>
+          </a>
+        </div>
+      </footer>
     </div>
   );
 }
